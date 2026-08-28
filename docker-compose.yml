@@ -1,0 +1,76 @@
+services:
+  postgres:
+    # 生产默认: pgvector（PostgreSQL license，所有托管 RDS 内置）
+    # 如需 ParadeDB 真 BM25 + 中文 jieba，改用下方 paradedb profile
+    image: pgvector/pgvector:pg18
+    container_name: corvid-pg
+    profiles: ["default", "pgvector"]
+    environment:
+      POSTGRES_USER: corvid
+      POSTGRES_PASSWORD: corvid
+      POSTGRES_DB: corvid
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corvid -d corvid"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # 可选：zhparser 中文分词镜像（pgvector + zhparser + 业务词典）
+  # 用法: docker compose --profile zhparser up -d postgres-zh
+  postgres-zh:
+    image: corvid/pg-zhparser:latest
+    container_name: corvid-pg-zh
+    profiles: ["zhparser"]
+    command:
+      - "postgres"
+      - "-c"
+      - "shared_preload_libraries=zhparser"
+      - "-c"
+      - "zhparser.extra_dicts=biz_terms.xdb"
+    environment:
+      POSTGRES_USER: corvid
+      POSTGRES_PASSWORD: corvid
+      POSTGRES_DB: corvid
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata-zh:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corvid -d corvid"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  # 可选：ParadeDB 一体化（BM25 + jieba + 原生向量 beta）
+  # 注意 AGPL-3.0 / 商业授权约束，见 docs/design.md
+  paradedb:
+    image: paradedb/paradedb:latest
+    container_name: corvid-pg-paradedb
+    profiles: ["paradedb"]
+    environment:
+      POSTGRES_USER: corvid
+      POSTGRES_PASSWORD: corvid
+      POSTGRES_DB: corvid
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    shm_size: 1g
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U corvid -d corvid"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+volumes:
+  pgdata:
+  pgdata-zh:

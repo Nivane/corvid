@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Env / secrets
+.env
+
+# Models / caches
+models/
+.cache/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Data
+*.parquet
+*.db
+data/

@@ -1,0 +1,12 @@
+{"query": "上周 GMV 是多少", "expected": ["metric:gmv", "sql:gmv_daily_trend", "doc:gmv_rule:chunk1"], "types": ["semantic_model", "sql_template", "document_chunk"]}
+{"query": "每天成交额趋势", "expected": ["metric:gmv", "sql:gmv_daily_trend"]}
+{"query": "各渠道占比", "expected": ["sql:channel_share", "dim:channel"]}
+{"query": "复购率怎么算", "expected": ["metric:repurchase_rate", "sql:repurchase_rate"]}
+{"query": "日活用户数", "expected": ["metric:dau", "doc:dau_rule:chunk1"]}
+{"query": "客单价", "expected": ["metric:customer_price"]}
+{"query": "Top 10 热销商品", "expected": ["sql:top_products"]}
+{"query": "订单明细表有哪些字段", "expected": ["table:dwd_order_detail"]}
+{"query": "数据为什么延迟", "expected": ["doc:faq_lag:chunk1"]}
+{"query": "指标查询能力", "expected": ["spec:metric_query", "metric:gmv"], "types": ["spec", "semantic_model"]}
+{"query": "生成报表", "expected": ["spec:report_gen"]}
+{"query": "渠道维度表", "expected": ["table:dim_channel", "dim:channel"]}

@@ -1,0 +1,50 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "corvid-retrieval"
+version = "0.1.0"
+description = "Corvid: PostgreSQL-based hybrid retrieval engine for the data-agent semantic layer"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "psycopg[binary]>=3.2",
+    "pgvector>=0.3.0",
+    "numpy>=1.26",
+    "click>=8.1",
+    "python-dotenv>=1.0",
+    "pydantic>=2.7",
+    "pydantic-settings>=2.2",
+]
+
+[project.optional-dependencies]
+ml = [
+    "FlagEmbedding>=1.4,<1.5",
+    "sentence-transformers>=3.0.0",
+    "transformers>=4.42,<5",
+]
+paradedb = [
+    "paradedb>=0.6.0",
+]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.4.0",
+    "mypy>=1.10",
+]
+
+[project.scripts]
+corvid = "corvid_retrieval.cli:cli"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

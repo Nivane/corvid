@@ -1,0 +1,39 @@
+# 可选镜像：pgvector + zhparser（中文全文检索）+ 业务词典
+# 构建: docker build -f db/docker/Dockerfile.pg18-zhparser -t corvid/pg-zhparser .
+# 使用: docker compose --profile zhparser up -d postgres-zh
+# 说明: zhparser 依赖 scws，针对 PG18 从源码编译；若你的 PG 版本不同请调整下面 PG_MAJOR/分支。
+#       zhparser.extra_dicts 取相对 tsearch_data 的文件名（zhparser 内部按 share/tsearch_data/<值> 解析）。
+FROM pgvector/pgvector:pg18
+
+ENV PG_MAJOR=18 \
+    SCWS_VERSION=1.2.3 \
+    ZHPARSER_VERSION=v2.3 \
+    TSEARCH_DATA=/usr/share/postgresql/18/tsearch_data
+
+COPY db/dicts /tmp/corvid-dicts
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends \
+       build-essential git wget ca-certificates \
+       autoconf automake libtool \
+       postgresql-server-dev-${PG_MAJOR} \
+    && wget -q "https://github.com/hightman/scws/archive/${SCWS_VERSION}.tar.gz" -O /tmp/scws.tgz \
+    && tar -xzf /tmp/scws.tgz -C /tmp \
+    && cd /tmp/scws-${SCWS_VERSION} \
+    && ./acprep \
+    && ./configure --prefix=/usr/local && make && make install \
+    && ldconfig \
+    && git clone --depth 1 --branch ${ZHPARSER_VERSION} https://github.com/amutu/zhparser.git /tmp/zhparser \
+    && cd /tmp/zhparser \
+    && make PG_CONFIG=/usr/lib/postgresql/${PG_MAJOR}/bin/pg_config \
+    && make install PG_CONFIG=/usr/lib/postgresql/${PG_MAJOR}/bin/pg_config \
+    && rm -rf /tmp/scws* /tmp/zhparser \
+    && apt-get purge -y build-essential git wget ca-certificates autoconf automake libtool \
+    && apt-get autoremove -y && rm -rf /var/lib/apt/lists/*
+
+# 业务词典：scws-gen-dict 默认生成 0600，需 chmod 644 供 postgres 用户读取；
+# 放到 tsearch_data 并仅用文件名配置 zhparser.extra_dicts
+RUN scws-gen-dict -i /tmp/corvid-dicts/biz_terms.txt -o /usr/local/etc/biz_terms.xdb -c utf8 \
+    && cp /usr/local/etc/biz_terms.xdb ${TSEARCH_DATA}/biz_terms.xdb \
+    && chmod 644 /usr/local/etc/biz_terms.xdb ${TSEARCH_DATA}/biz_terms.xdb \
+    && rm -rf /tmp/corvid-dicts

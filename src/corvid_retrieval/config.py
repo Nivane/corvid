@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+
+from dotenv import load_dotenv
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+load_dotenv()
+
+ASSET_TYPES = ("document_chunk", "sql_template", "spec", "semantic_model", "metadata")
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    database_url: str = Field(
+        default="postgresql://corvid:corvid@localhost:5432/corvid"
+    )
+
+    embedding_backend: str = Field(default="random")  # bge-m3 | openai | random
+    embedding_model: str = Field(default="BAAI/bge-m3")
+    embedding_dim: int = Field(default=1024)
+    sparse_dim: int = Field(default=1000000)  # bge-m3 lexical 空间上限（sparse 只存非零）
+
+    openai_api_key: str | None = None
+    openai_base_url: str | None = None
+    openai_embedding_model: str = "text-embedding-3-large"
+
+    reranker_backend: str = Field(default="none")  # bge-reranker | none
+    reranker_model: str = Field(default="BAAI/bge-reranker-v2-m3")
+
+    rrf_k: int = 60
+    branch_top_k: int = 20
+    final_top_k: int = 5
+
+    use_paradedb: bool = False
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
