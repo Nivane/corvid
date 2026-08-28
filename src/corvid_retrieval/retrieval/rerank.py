@@ -35,8 +35,51 @@ class BGEReranker(Reranker):
         return ranked
 
 
+class RerankerAPIProvider(Reranker):
+    """API 化精排（Cohere 兼容 rerank 接口，覆盖 Cohere / SiliconFlow 等）。
+
+    POST {url} {"model","query","documents":[{"id","text"}],"top_n"}
+    返回 {"results":[{"index","relevance_score","document"}]}
+    """
+
+    def __init__(self) -> None:
+        import httpx
+
+        s = get_settings()
+        self._client = httpx.Client(
+            base_url=s.rerank_api_url,
+            headers={"Authorization": f"Bearer {s.rerank_api_key}"},
+            timeout=30.0,
+        )
+        self._model = s.rerank_api_model
+
+    def rerank(self, query: str, documents: list[dict]) -> list[tuple[dict, float]]:
+        if not documents:
+            return []
+        payload = {
+            "model": self._model,
+            "query": query,
+            "documents": [
+                {"id": str(d["id"]), "text": d["title"] + "\n" + d["body"]}
+                for d in documents
+            ],
+            "top_n": len(documents),
+        }
+        resp = self._client.post("/rerank", json=payload)
+        resp.raise_for_status()
+        results = resp.json()["results"]
+        index2doc = {i: d for i, d in enumerate(documents)}
+        ranked = [
+            (index2doc[r["index"]], float(r["relevance_score"]))
+            for r in sorted(results, key=lambda x: x["relevance_score"], reverse=True)
+        ]
+        return ranked
+
+
 def get_reranker() -> Reranker:
     backend = get_settings().reranker_backend
     if backend == "bge-reranker":
         return BGEReranker()
+    if backend == "api":
+        return RerankerAPIProvider()
     return NoneReranker()

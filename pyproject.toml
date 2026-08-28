@@ -24,8 +24,10 @@ ml = [
     "sentence-transformers>=3.0.0",
     "transformers>=4.42,<5",
 ]
-paradedb = [
-    "paradedb>=0.6.0",
+serve = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.30",
+    "httpx>=0.27",
 ]
 dev = [
     "pytest>=8.0",

@@ -28,8 +28,11 @@ class Settings(BaseSettings):
     openai_base_url: str | None = None
     openai_embedding_model: str = "text-embedding-3-large"
 
-    reranker_backend: str = Field(default="none")  # bge-reranker | none
+    reranker_backend: str = Field(default="none")  # bge-reranker | api | none
     reranker_model: str = Field(default="BAAI/bge-reranker-v2-m3")
+    rerank_api_url: str = Field(default="https://api.siliconflow.cn/v1/rerank")
+    rerank_api_key: str | None = None
+    rerank_api_model: str = Field(default="BAAI/bge-reranker-v2-m3")
 
     rrf_k: int = 60
     branch_top_k: int = 20

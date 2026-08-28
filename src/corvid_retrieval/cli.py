@@ -86,6 +86,17 @@ def eval_cmd(evalset: str, methods: str, topk: int) -> None:
 
 
 @cli.command()
+@click.option("--host", default="0.0.0.0", help="监听地址")
+@click.option("--port", default=8000, help="监听端口")
+@click.option("--workers", default=1, help="worker 数（模型后端本地 GPU 时建议 1）")
+def serve(host: str, port: int, workers: int) -> None:
+    """启动 FastAPI 服务（生产部署形态，见 docs/deployment.md）。"""
+    import uvicorn
+
+    uvicorn.run("corvid_retrieval.api:app", host=host, port=port, workers=workers)
+
+
+@cli.command()
 def stats() -> None:
     """从 search_query_log 统计线上检索指标。"""
     conn = connect()
