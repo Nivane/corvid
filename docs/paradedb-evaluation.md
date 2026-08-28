@@ -71,20 +71,22 @@
 ## 6. 迁移路径（A → B 的工作量与改动）
 
 数据模型**不变**：`semantic_assets` 保留 `dense_embedding`/`sparse_embedding`（pgvector）与 `body_tsv`（原生 FTS 兜底）。
-新增只读的 `pg_search` BM25 索引（`migrations/paradedb_bm25.sql` 参考）：
+迁移 `004_paradedb_bm25.sql`（`corvid init` 自动应用，仅 pg_search 可用时生效）新增 BM25 索引：
 
 ```sql
 CREATE INDEX idx_semantic_assets_bm25 ON semantic_assets
-    USING paradedb.bm25 (id, title, body) WITH (key_field = 'id');
--- 中文列用 jieba tokenizer：body::pdb.jieba
+    USING paradedb (id, (title::pdb.jieba), (body::pdb.jieba))
+    WITH (key_field = 'id');
 ```
 
-代码改动（最小）：
-- `retrieval/keyword.py`：keyword 路从 `body_tsv @@ q` 换成 `body ||| query ORDER BY paradedb.score(id)`；
-- `USE_PARADEDB=true` 时路由到新实现，RRF/精排/embedding 全不动；
-- 保留 tsvector 路作为无 ParadeDB 环境的兜底（双路可并存）。
+代码改动（最小，**已实现**）：
+- `retrieval/keyword.py`：新增 `keyword_branch_bm25`（`body ||| query ORDER BY pdb.score(id)`，pdb.jieba 分词）；
+  `keyword_branch(..., use_bm25=True)` 自动路由。
+- `USE_PARADEDB=true` 且 pg_search 可用时自动走 BM25，RRF/精排/embedding 全不动；
+  无 ParadeDB 环境自动回退 tsvector 路（`keyword_engine` 字段可见当前引擎）。
+- 迁移 `004_paradedb_bm25.sql` 由 `corvid init` 自动应用（guard 检查 pg_search，缺省跳过）。
 
-工作量预估：**0.5–1 人日**（含 A/B 对比脚本）。
+启用步骤：`docker compose --profile paradedb up -d paradedb`（5434）→ `corvid init` → `corvid seed` → `.env` 设 `USE_PARADEDB=true` → `corvid eval` / `corvid search`。
 
 ---
 
@@ -101,11 +103,20 @@ CREATE INDEX idx_semantic_assets_bm25 ON semantic_assets
 **切换门槛建议**：BM25 关键词路 MRR 提升 ≥ 15%，且精排后端到端 nDCG 提升 ≥ 5%，才值得引入。
 若精排后提升 < 5%，说明 reranker 已兜住排序质量，继续维持 A。
 
+**✅ 已实测（demo 评测集 12 条，见 `evalsets/RESULTS.md`）——门槛远超**：
+
+| 指标 | zhparser+tsvector | ParadeDB BM25 | 提升 |
+|---|---|---|---|
+| keyword recall@5 | 0.333 | **0.972** | +190% |
+| keyword MRR | 0.417 | **0.917** | +120% |
+| keyword zero_recall | 7/12 | **0/12** | - |
+| hybrid_rrf MRR | 0.875 | **1.000** | +14% |
+
 ---
 
 ## 8. 建议
 
-1. **当前**：维持方案 A，跑通 `corvid eval` 建立质量基线（已完成框架）。
-2. **每轮语义层扩容后重跑评测**，监控失败样本是否触发 §3 的信号。
-3. **触发后**：法务评审 AGPL → 自管部署验证 → 按 §7 A/B 对比 → 达标走 B，不达标维持 A。
-4. 每年复核一次 C 方案（ParadeDB 原生向量/SPANN 是否转正、license 与托管生态是否改善）。
+1. **当前**：BM25 路径已在 demo 数据上验证达标，可在**真实评测集复测通过后切 B**（`.env USE_PARADEDB=true`，`keyword_engine` 可见引擎，可随时回退）。
+2. **切换前置**：法务评审 AGPL-3.0 / 商业授权 → 自管或专用托管 ParadeDB → 用真实 agent 查询日志建评测集复测。
+3. **持续监控**：每轮语义层扩容后重跑 `corvid eval`；注意 BM25 对长文本/高词频文档的排序特性，必要时调 `k1/b`。
+4. **并行跟踪**：每年复核 C 方案（ParadeDB 原生向量/SPANN 是否转正、license 与托管生态是否改善）。

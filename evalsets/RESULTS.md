@@ -55,3 +55,22 @@
 - 分词粒度错位：业务词典把"渠道占比"并成整词，但正文写作"各渠道 GMV 占比"（不连续），查询整词匹配不到正文切分。
 - 生产中缓解：正文写作遵循业务词典写法 / 词典只收"正文会连续出现"的词 / 叠加 synonym 词典做归一 / 依赖 dense+sparse 兜底（本项目 recall 已到 1.0）。
 - 结论：keyword 路是"精确词面"的辅助，**排序/召回的担子主要在 dense/sparse + reranker**，与设计预期一致。
+
+## 更新：ParadeDB 真 BM25（方案 B，可切换）接入后
+
+同一评测集，`USE_PARADEDB=true` + `paradedb/paradedb:latest`（pg_search v0.25.x，`pdb.jieba` 分词）：
+
+| method | recall@5 | MRR | nDCG@5 | zero_recall | vs zhparser-tsvector |
+|---|---|---|---|---|---|
+| keyword | **0.972** | **0.917** | **0.899** | **0 / 12** | 0.333→0.972（+190%） |
+| dense | 1.000 | 1.000 | 0.980 | 0 | - |
+| sparse | 1.000 | 1.000 | 0.973 | 0 | - |
+| hybrid_rrf | **1.000** | **1.000** | **0.968** | 0 | MRR 0.875→1.0 |
+| hybrid_rerank | 1.000 | 1.000 | 0.968 | 0 | - |
+
+**结论**：真 BM25（Tantivy）+ jieba 分词解决了 tsvector/zhparser 的两大短板——
+中文短语查询召回（"复购率""热销商品""各渠道占比"均命中）与 BM25 打分排序。keyword 从"辅助"升级为可用主力。
+代价：AGPL-3.0 license 与 ParadeDB 自管（见 `docs/paradedb-evaluation.md`）。
+
+**切换机制（已验证）**：`keyword_engine` 字段显示当前引擎（`paradedb_bm25` / `tsvector`）；
+`.env` `USE_PARADEDB=true` 开启，pg_search 缺省时自动回退 tsvector，可随时 A/B。

@@ -5,7 +5,8 @@ from pathlib import Path
 
 from ..db import connect
 from ..embed import get_provider
-from ..retrieval.keyword import keyword_branch, pick_search_configs
+from ..config import get_settings
+from ..retrieval.keyword import keyword_branch, paradedb_enabled, pick_search_configs
 from ..retrieval.rerank import get_reranker
 from ..retrieval.rrf import fuse
 from ..retrieval.vector import dense_branch, sparse_branch
@@ -56,7 +57,14 @@ def run_case(
     configs = pick_search_configs(conn, query)
     weights = {**DEFAULT_WEIGHTS, **(weights or {})}
 
-    kw_ids = keyword_branch(conn, query, configs, types=types, top_k=branch_top_k)
+    kw_ids = keyword_branch(
+        conn,
+        query,
+        configs,
+        types=types,
+        top_k=branch_top_k,
+        use_bm25=get_settings().use_paradedb and paradedb_enabled(conn),
+    )
     dn_ids = dense_branch(conn, emb.dense, types=types, top_k=branch_top_k)
     sp_ids = sparse_branch(conn, emb.sparse, types=types, top_k=branch_top_k)
     fused = fuse(

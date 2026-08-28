@@ -51,8 +51,8 @@ def search_cmd(query: str, types: str | None, no_rerank: bool, topk: int | None,
         click.echo(json.dumps(result, ensure_ascii=False, indent=2))
         return
     click.echo(
-        f"config={','.join(result['config'])} branches={result['branch_sizes']} "
-        f"latency={result['latency_ms']}ms"
+        f"keyword={result['keyword_engine']} config={','.join(result['config'])} "
+        f"branches={result['branch_sizes']} latency={result['latency_ms']}ms"
     )
     for hit in result["hits"]:
         click.echo(

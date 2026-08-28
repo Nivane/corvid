@@ -49,8 +49,9 @@ services:
       timeout: 3s
       retries: 12
 
-  # 可选：ParadeDB 一体化（BM25 + jieba + 原生向量 beta）
-  # 注意 AGPL-3.0 / 商业授权约束，见 docs/design.md
+  # 可选：ParadeDB 精准 BM25（pg_search + jieba），端口 5434 独立卷，可 A/B
+  # 注意 AGPL-3.0 / 商业授权约束，见 docs/paradedb-evaluation.md
+  # 启用后 .env 设 USE_PARADEDB=true，并先跑 corvid init（迁移 004 建 BM25 索引）
   paradedb:
     image: paradedb/paradedb:latest
     container_name: corvid-pg-paradedb
@@ -60,9 +61,9 @@ services:
       POSTGRES_PASSWORD: corvid
       POSTGRES_DB: corvid
     ports:
-      - "5432:5432"
+      - "5434:5432"
     volumes:
-      - pgdata:/var/lib/postgresql
+      - pgdata-paradedb:/var/lib/postgresql
       - ./db/init:/docker-entrypoint-initdb.d:ro
     shm_size: 1g
     healthcheck:
@@ -74,3 +75,4 @@ services:
 volumes:
   pgdata:
   pgdata-zh:
+  pgdata-paradedb:

@@ -19,7 +19,71 @@ def _config_exists(conn, name: str) -> bool:
     return row is not None
 
 
+def paradedb_enabled(conn) -> bool:
+    """pg_search 扩展是否已启用（ParadeDB 镜像）。"""
+    row = conn.execute(
+        "SELECT 1 FROM pg_extension WHERE extname = 'pg_search'"
+    ).fetchone()
+    return row is not None
+
+
 def keyword_branch(
+    conn,
+    query: str,
+    configs: list[str] | None = None,
+    *,
+    tenant: str = "default",
+    types: list[str] | None = None,
+    top_k: int = 20,
+    status: str = "active",
+    use_bm25: bool = False,
+) -> list[int]:
+    """关键词路，返回按分数排序的 id。
+
+    use_bm25=True 且 pg_search 可用时走 ParadeDB 真 BM25（pdb.score）；
+    否则走原生 tsvector + ts_rank_cd（近似 BM25）。
+    """
+    if not query.strip():
+        return []
+    if use_bm25 and paradedb_enabled(conn):
+        return keyword_branch_bm25(
+            conn, query, tenant=tenant, types=types, top_k=top_k, status=status
+        )
+    return keyword_branch_tsvector(conn, query, configs, tenant=tenant, types=types, top_k=top_k, status=status)
+
+
+def keyword_branch_bm25(
+    conn,
+    query: str,
+    *,
+    tenant: str = "default",
+    types: list[str] | None = None,
+    top_k: int = 20,
+    status: str = "active",
+) -> list[int]:
+    """ParadeDB 精准 BM25 路：body ||| query，按 pdb.score(id) 排序。
+
+    需迁移 004 已建 idx_semantic_assets_bm25（pdb.jieba 分词）。
+    """
+    sql = f"""
+        SELECT id
+        FROM semantic_assets
+        WHERE body ||| %s
+          AND tenant_id = %s
+          AND status = %s
+        {_type_filter(types)}
+        ORDER BY pdb.score(id) DESC, id
+        LIMIT %s
+    """
+    params: list = [query, tenant, status]
+    if types:
+        params.append(types)
+    params.append(top_k)
+    rows = conn.execute(sql, params).fetchall()
+    return [r[0] for r in rows]
+
+
+def keyword_branch_tsvector(
     conn,
     query: str,
     configs: list[str] | None = None,

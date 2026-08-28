@@ -7,7 +7,7 @@ from psycopg.types.json import Jsonb
 from .config import get_settings
 from .db import connect
 from .embed import get_provider
-from .retrieval.keyword import keyword_branch, pick_search_configs
+from .retrieval.keyword import keyword_branch, paradedb_enabled, pick_search_configs
 from .retrieval.rerank import get_reranker
 from .retrieval.rrf import fuse
 from .retrieval.vector import dense_branch, sparse_branch
@@ -65,8 +65,9 @@ def search(
     emb = provider.embed([query])[0]
 
     configs = pick_search_configs(conn, query)
+    use_bm25 = s.use_paradedb and paradedb_enabled(conn)
     kw_ids = keyword_branch(
-        conn, query, configs, tenant=tenant, types=types, top_k=branch_top_k
+        conn, query, configs, tenant=tenant, types=types, top_k=branch_top_k, use_bm25=use_bm25
     )
     dn_ids = dense_branch(
         conn, emb.dense, tenant=tenant, types=types, top_k=branch_top_k
@@ -112,6 +113,7 @@ def search(
     return {
         "query": query,
         "config": configs,
+        "keyword_engine": "paradedb_bm25" if use_bm25 else "tsvector",
         "asset_type_filter": types,
         "branch_sizes": {"keyword": len(kw_ids), "dense": len(dn_ids), "sparse": len(sp_ids)},
         "hits": hits,
