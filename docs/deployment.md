@@ -77,10 +77,21 @@ RERANKER_MODEL=/models/bge-reranker-v2-m3
 
 ## 4. 生产化清单
 
+### P0 已落地（可上线最小集，本地已实测）
+- **DB 连接池**：`psycopg_pool`（`db.get_pool()` + `conn_cm()`），API 端点走池；`DB_POOL_MIN/MAX` 可调。
+  实测 15 并发全部 200、连接数受池上限约束。
+- **API 鉴权**：`API_KEYS`（逗号分隔），`/v1/search`、`/v1/ingest` 强制校验
+  （`Authorization: Bearer <key>` 或 `X-API-Key`）；未配置时开发模式放行并告警。
+  实测：无 key / 错 key → 401，正确 key → 200。
+- **运行时降级**：embedding 或 rerank 调用失败自动回退（关键词路 / RRF 排序），不抛 500；
+  响应体 `degraded` 字段标识降级项（`embedding` / `rerank`）。实测：模型加载失败、rerank API 不可达均正常返回。
+- **多环境配置**：`APP_ENV=dev|staging|prod` 时叠加读取 `.env.{APP_ENV}`（覆盖 `.env` 公共基线）。
+  实测：`APP_ENV=prod` 正确读取 `.env.prod` 的 DATABASE_URL。
+
 ### PostgreSQL（PG 端本就 ms 级，做好这几点即可）
 - **托管 RDS**（pgvector 内置）：阿里/腾讯 RDS、Neon、Supabase、AWS RDS；开启自动备份 + PITR。
 - **索引**：`CREATE INDEX CONCURRENTLY` 建 HNSW/GIN，避免阻塞写；`maintenance_work_mem` 调大加快构建。
-- **连接池**：API 服务接入 `psycopg_pool`（`psycopg[pool]`），替代当前每请求新建连接。
+- **连接池**：✅ 已接入 `psycopg_pool`（`conn_cm()`），替代每请求新建连接。
 - **监控**：`pg_stat_statements`、PgHero；向量索引尺寸 `pg_size_pretty`；recall 对照（`enable_indexscan=off`）。
 - 规模 >1M 或过滤比例高：考虑 `halfvec` / 二进制量化 / 表分区（见 design.md）。
 

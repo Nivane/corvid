@@ -95,8 +95,31 @@ curl -s -X POST localhost:8000/v1/ingest -H 'Content-Type: application/json' \
 ## 5. 单测
 
 ```bash
-uv run pytest                    # 纯函数单测（RRF）
+uv run pytest                    # 纯函数单测（RRF + API 鉴权）
 RUN_DB_TESTS=1 uv run pytest     # 数据库冒烟（需容器已启动）
+```
+
+## 5b. P0 生产化验证（本地可复测）
+
+```bash
+# 鉴权：起服务带 API_KEYS
+API_KEYS="test-key-1" uv run corvid serve --port 8000 &
+curl -si -X POST localhost:8000/v1/search -H 'Content-Type: application/json' -d '{"query":"复购率"}' | head -1   # 401
+curl -si -X POST localhost:8000/v1/search -H 'Content-Type: application/json' -H 'Authorization: Bearer test-key-1' -d '{"query":"复购率"}' | head -1   # 200
+
+# 连接池：15 并发，连接数受 DB_POOL_MAX 约束
+seq 1 15 | xargs -P 15 -I{} curl -s -o /dev/null -w "%{http_code} " -X POST localhost:8000/v1/search -H 'Content-Type: application/json' -H 'Authorization: Bearer test-key-1' -d '{"query":"复购率"}'
+
+# 降级（embedding 故障 → 关键词路兜底，响应 degraded=['embedding']）
+EMBEDDING_BACKEND=bge-m3 EMBEDDING_MODEL="BAAI/nonexistent" uv run corvid search "复购率"
+
+# 降级（rerank 故障 → RRF 兜底，degraded=['rerank']）
+RERANKER_BACKEND=api RERANK_API_URL="http://127.0.0.1:1/rerank" uv run corvid search "复购率"
+
+# 多环境：.env.prod 覆盖 .env
+printf 'DATABASE_URL=postgresql://corvid:corvid@localhost:5433/corvid\n' > .env.prod
+APP_ENV=prod uv run corvid search "客单价"   # 应连 5433
+rm .env.prod
 ```
 
 ## 6. 生产部署形态切换（可选）

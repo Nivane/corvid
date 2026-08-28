@@ -3,21 +3,33 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 
-from dotenv import load_dotenv
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-
-load_dotenv()
 
 ASSET_TYPES = ("document_chunk", "sql_template", "spec", "semantic_model", "metadata")
 
 
+def _env_files() -> tuple[str, ...]:
+    """多环境配置：先读 .env 作为公共基线，再叠加 .env.{APP_ENV}（后者覆盖前者）。"""
+    files = [".env"]
+    env = os.getenv("APP_ENV")
+    if env:
+        files.append(f".env.{env}")
+    return tuple(files)
+
+
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=_env_files(), extra="ignore")
+
+    app_env: str = Field(default="dev")
 
     database_url: str = Field(
         default="postgresql://corvid:corvid@localhost:5432/corvid"
     )
+    db_pool_min: int = Field(default=1)
+    db_pool_max: int = Field(default=10)
+
+    api_keys: str = Field(default="")  # 逗号分隔；为空=开发模式不鉴权（启动时告警）
 
     embedding_backend: str = Field(default="random")  # bge-m3 | openai | random
     embedding_model: str = Field(default="BAAI/bge-m3")

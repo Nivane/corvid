@@ -43,9 +43,10 @@ uv run corvid search "各渠道占比" --json
 uv run corvid eval
 
 # 6. 启动 API 服务（生产部署形态见 docs/deployment.md）
-uv run corvid serve --port 8000
+uv run corvid serve --port 8000   # 设 API_KEYS 后 /v1/* 强制鉴权；缺省开发模式放行
 curl localhost:8000/healthz
 curl -X POST localhost:8000/v1/search -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer <API_KEYS 之一>' \
   -d '{"query": "各渠道占比", "types": ["sql_template","semantic_model"]}'
 ```
 
