@@ -1,17 +1,17 @@
-# ParadeDB 升级评审：何时值得引入"真 BM25"
+# ParadeDB 升级评审：引入"真 BM25"（已决策采纳）
 
 > 目标：在 corvid 现有方案（pgvector + PG 原生 tsvector/zhparser + RRF + 应用层精排）之上，
-> 评估引入 **ParadeDB `pg_search`**（真 BM25 + jieba 中文）的**时机、成本、风险与迁移路径**。
-> 本文档是决策输入，不是决策本身——决策由"评测基线 + 合规评审"触发。
+> 评估并引入 **ParadeDB `pg_search`**（真 BM25 + jieba 中文）的**时机、成本、风险与迁移路径**。
 
 ---
 
 ## 1. 结论 TL;DR
 
-- **现在不升级。** 先建立离线评测基线（`corvid eval`），若指标不达标再触发本评审。
-- 升级的首选路径是 **B：只把关键词路换成 `pg_search` 的 BM25（jieba）**，向量仍用 pgvector。
-  这是"真 BM25 + 中文分词"收益最大、风险最小的形态。
+- **已决策：引入方案 B**——只把关键词路换成 `pg_search` 的 BM25（jieba），向量仍用 pgvector（成熟稳定）。
+  `USE_PARADEDB=true` 为默认；pg_search 缺省环境自动回退 tsvector。
 - **不推荐 C（全量迁到 `pg_search` 一体化，含其原生 SPANN 向量）**：原生向量仍 beta，且 AGPL 锁定程度最高。
+- **前置动作**：AGPL-3.0 社区版需法务评审（网络服务有传染风险），企业版走商业授权；ParadeDB 需自管/专用托管。
+- 实测（demo 评测集）：keyword recall 0.333→**0.972**、MRR 0.417→**0.917**，切换价值已验证。
 
 ---
 

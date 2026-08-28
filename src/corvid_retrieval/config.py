@@ -38,7 +38,8 @@ class Settings(BaseSettings):
     branch_top_k: int = 20
     final_top_k: int = 5
 
-    use_paradedb: bool = False
+    # 默认开启：pg_search 可用时 keyword 路走真 BM25（pdb.jieba），缺省自动回退 tsvector+ts_rank_cd
+    use_paradedb: bool = True
 
 
 @lru_cache

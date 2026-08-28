@@ -15,7 +15,7 @@
   | 层 | 选型 | 理由 |
   |---|---|---|
   | 向量 ANN | **pgvector v0.8.6**（HNSW + `sparsevec`） | 唯一"生产默认"，所有托管 RDS 内置，PostgreSQL license |
-  | 关键词召回 | **PG 原生 tsvector + zhparser 中文**（可选升级 **ParadeDB `pg_search` 真 BM25 + jieba**） | 先零约束起步，质量不够再切真 BM25 |
+  | 关键词召回 | **ParadeDB `pg_search` 真 BM25 + jieba**（主路径，默认开启） | 真 BM25 质量上限最高；无 pg_search 环境自动回退 tsvector + zhparser |
   | 向量 | **bge-m3**（dense 1024 维 + sparse lexical，中英混合） | 开源中英混合最强，dense+sparse 双路天然适配 pgvector |
   | 融合 | **SQL CTE / Python 侧 RRF**（`weight/(k+rank)`） | 标准做法，无新增依赖 |
   | 精排 | **应用层 cross-encoder**（bge-reranker-v2-m3） | 大厂一律应用层精排，绝不放 DB；语义层候选集小，成本可控 |
@@ -60,7 +60,7 @@ data agent 在执行"查数 / 生成 SQL / 调用能力"前，需要从**语义�
 | 方案 | 组成 | 优点 | 缺点 | 结论 |
 |---|---|---|---|---|
 | **A. 分离式标准栈（推荐）** | pgvector + PG 原生 tsvector(+zhparser) + SQL RRF + 应用层精排 | license 干净；托管 RDS 全兼容；零新组件；逐层可插拔 | ts_rank_cd 非"真 BM25"；中文分词需 zhparser 构建 | **生产基线，本方案采用** |
-| B. 分离式增强栈 | A + ParadeDB `pg_search` 仅作 BM25 路（jieba 中文） | 真 BM25 + 一流中文分词，检索质量上限更高 | 引入 AGPL-3.0 / 商业授权；需自管或专用托管 | 质量优先时启用（`USE_PARADEDB=true`，代码已兼容） |
+| **B. 分离式增强栈（主路径）** | pgvector(向量) + ParadeDB `pg_search` BM25 路（jieba 中文） + SQL RRF + 应用层精排 | 真 BM25 + 一流中文分词；向量仍用 pgvector（成熟稳定） | 引入 AGPL-3.0 / 商业授权；需自管或专用托管 | **生产默认，已采用**（`USE_PARADEDB=true` 默认，缺 pg_search 自动回退 A） |
 | C. ParadeDB 一体化 | `pg_search` BM25 + 原生 SPANN 向量 + 原生 hybrid | 单索引、运维最简 | 向量 beta；AGPL 锁定；生态不成熟 | 暂不采用，跟踪成熟度 |
 
 ### 2.3 license 决策表（企业必须前置评审）

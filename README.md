@@ -10,7 +10,7 @@ PG 内三路召回（关键词 + dense + sparse）→ RRF 融合 → 应用层 c
 | 层 | 选型 |
 |---|---|
 | 向量 ANN | **pgvector** v0.8.6（HNSW dense + `sparsevec`） |
-| 关键词 | PG 原生 tsvector + zhparser 中文（可切 **ParadeDB pg_search** 真 BM25 + jieba） |
+| 关键词 | **ParadeDB `pg_search` 真 BM25 + jieba**（主路径，默认开启；无 pg_search 环境自动回退 tsvector + zhparser） |
 | 向量化 | **bge-m3**（dense 1024 + sparse lexical，中英混合） |
 | 融合 | **RRF**（`weight/(k+rank)`，Python 侧，可选 SQL 侧） |
 | 精排 | 应用层 **bge-reranker-v2-m3**（cross-encoder） |
@@ -20,25 +20,22 @@ PG 内三路召回（关键词 + dense + sparse）→ RRF 融合 → 应用层 c
 > 项目由 **uv** 管理（`uv sync` / `uv run`）。无需预装 uv 时可 `pip install uv`。
 
 ```bash
-# 1. 启动 PG（pgvector 镜像，内置扩展）
-docker compose up -d postgres
-
-# 1b. （可选）中文检索：使用 zhparser 镜像（pgvector + zhparser + 业务词典）
-#     先构建镜像（首次需联网编译 scws/zhparser）:
-#       docker build -f db/docker/Dockerfile.pg18-zhparser -t corvid/pg-zhparser .
-#     再以 zhparser profile 启动（端口 5433，独立数据卷）:
-#       docker compose --profile zhparser up -d postgres-zh
-#     并把 .env 的 DATABASE_URL 改为 5433 端口
+# 1. 启动 PG —— 关键词路主路径是 ParadeDB 真 BM25（含 pgvector）:
+docker compose --profile paradedb up -d paradedb    # 端口 5434（推荐生产路径）
+#   备选：仅 pgvector + tsvector（无 pg_search，自动回退）
+#   docker compose up -d postgres                   # 端口 5432
+#   docker compose --profile zhparser up -d postgres-zh  # 端口 5433，中文分词
+#   （zhparser 镜像需先构建: docker build -f db/docker/Dockerfile.pg18-zhparser -t corvid/pg-zhparser .）
 
 # 2. 安装依赖（ml = bge-m3/reranker，serve = FastAPI 服务）
 uv sync --all-extras        # 或 uv sync --extra ml --extra serve
-cp .env.example .env
+cp .env.example .env        # DATABASE_URL 改为对应端口（5434 / 5432 / 5433）
 
-# 3. 初始化 + 种子数据（五类语义层资产）
+# 3. 初始化 + 种子数据（迁移 004 自动建 ParadeDB BM25 索引）
 uv run corvid init
 uv run corvid seed
 
-# 4. 混合检索
+# 4. 混合检索（keyword_engine 字段显示当前引擎: paradedb_bm25 / tsvector）
 uv run corvid search "上周 GMV 是多少" --types semantic_model,sql_template
 uv run corvid search "各渠道占比" --json
 
